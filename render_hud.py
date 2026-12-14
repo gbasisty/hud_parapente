@@ -288,9 +288,8 @@ def main():
         d.line([px, P['y0']-2, px, P['y1']], fill=AMBER, width=3)
         d.ellipse([px-7, py-7, px+7, py+7], fill=AMBER, outline=WHITE, width=2)
         st(d, (px, py-26), f'{alt_s[i]:.0f} m', font(24), AMBER, 'mm')
-        # cartel de despegue: 3 s centrados sobre el perfil
-        fe = flight_elapsed[i]
-        if 0 <= fe < 3:
+        # cartel de despegue: 3 s desde el instante real de despegue
+        if ts[takeoff_i] <= ts[i] < ts[takeoff_i] + 3:
             st(d, ((P['x0'] + P['x1']) // 2, P['y0'] - 80),
                '¡DESPEGADO!', font(54), GREEN, 'mm')
         return img
