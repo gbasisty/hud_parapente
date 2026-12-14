@@ -68,7 +68,7 @@ Plantilla:
 
 Datos:
   Alt suavizada 3s, vario pendiente centrada 10s ±3 m/s,
-  T.VUELO dispara a 7 km/h x 2s y +30m del despegue, altura AGL cero en aterrizaje,
+  T.VUELO dispara a 7 km/h x 2s, altura AGL cero en aterrizaje,
   velocidad/rumbo GPS, hora Europe/Madrid.
 HELP
   echo ""

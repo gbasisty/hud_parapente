@@ -175,15 +175,11 @@ def main():
     dy[:lag2], dy[-lag2:] = dy[lag2], dy[-lag2-1]
     speed = smooth(np.hypot(dx, dy) / (2*lag2/FPS) * 3.6, int(2*FPS) | 1)
     course = (np.degrees(np.arctan2(dx, dy)) + 360) % 360
-    # disparo cronómetro: VEL SUELO > umbral sostenida + lejos del despegue
-    # (así no dispara caminando/kiteando con la vela en tierra)
+    # disparo cronómetro: VEL SUELO > umbral sostenida
     TK = T.get('takeoff', {})
-    thr = float(TK.get('speed_kmh', 10))
-    hold = int(float(TK.get('hold_s', 3)) * FPS)
-    dist_m = float(TK.get('dist_m', 30))
-    launch_alt = float(np.median(alt_s[:max(1, int(10 * FPS))]))
-    dist_launch = np.hypot(x, y)
-    above = np.asarray((speed > thr) & (dist_launch > dist_m)).ravel()
+    thr = float(TK.get('speed_kmh', 7))
+    hold = int(float(TK.get('hold_s', 2)) * FPS)
+    above = np.asarray(speed > thr).ravel()
     takeoff_i = len(ts) - 1
     if a.takeoff_at:
         s = a.takeoff_at.strip()
@@ -204,7 +200,7 @@ def main():
             if ok.size:
                 takeoff_i = int(ok[0])
         sys.stderr.write(f"Despegue detectado en {ts[takeoff_i]:.0f}s "
-                         f"(>{thr:.0f} km/h x {TK.get('hold_s', 3)}s y a +{dist_m:.0f}m del despegue).\n")
+                         f"(>{thr:.0f} km/h x {TK.get('hold_s', 3)}s).\n")
     flight_elapsed = np.maximum(0, ts - ts[takeoff_i])
     sys.stderr.flush()
     tz = ZoneInfo(T.get('timezone', 'Europe/Madrid'))
@@ -292,6 +288,11 @@ def main():
         d.line([px, P['y0']-2, px, P['y1']], fill=AMBER, width=3)
         d.ellipse([px-7, py-7, px+7, py+7], fill=AMBER, outline=WHITE, width=2)
         st(d, (px, py-26), f'{alt_s[i]:.0f} m', font(24), AMBER, 'mm')
+        # cartel de despegue: 3 s centrados sobre el perfil
+        fe = flight_elapsed[i]
+        if 0 <= fe < 3:
+            st(d, ((P['x0'] + P['x1']) // 2, P['y0'] - 80),
+               '¡DESPEGADO!', font(54), GREEN, 'mm')
         return img
 
     if a.preview_out:
