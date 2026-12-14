@@ -2,7 +2,7 @@
 
 **Template JSON** (`hud_template.json`: posiciones, escalas y colores) + **renderer Python** (`render_hud.py`) que lee un GPX y genera un overlay transparente `.mov` (qtrle/RGBA) para CapCut.
 
-Layout: reloj + `T.VUELO` arriba-izq (disparo por velocidad), vario cinta izq ±3 m/s, `RUMBO · GPS` arriba-der, `VEL SUELO · GPS` abajo-izq, `ALTITUD MSL · GPS` + `ALTURA SOBRE ATERRIZAJE` (cero = aterrizaje) abajo-der, perfil de vuelo abajo-centro (verde sube / rojo baja).
+Layout: reloj + `T.VUELO` arriba-izq (disparo por velocidad), vario cinta izq ±3 m/s, `RUMBO` arriba-der, `VELOCIDAD` abajo-izq, `ALTITUD` + `AGL ATERRIZAJE` (cero = aterrizaje) abajo-der, perfil de vuelo abajo-centro (verde sube / rojo baja).
 
 ## Uso rápido (sin instalar)
 

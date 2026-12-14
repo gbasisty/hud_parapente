@@ -3,13 +3,13 @@
     "align": "right",
     "x": 1884,
     "y": 868,
-    "label": "ALTITUD MSL · GPS"
+    "label": "ALTITUD"
   },
   "height": {
     "align": "right",
     "x": 1884,
     "y": 958,
-    "label": "ALTURA SOBRE ATERRIZAJE"
+    "label": "AGL ATERRIZAJE"
   },
   "canvas": {
     "fps": 10,
@@ -69,7 +69,7 @@
     "area_alpha": 55,
     "label_end": "aterrizaje",
     "label_start": "despegue",
-    "title": "PERFIL DE VUELO · VERDE SUBE / ROJO BAJA",
+    "title": "PERFIL DE VUELO",
     "x0": 360,
     "x1": 1560,
     "y0": 990,
@@ -79,7 +79,7 @@
     "align": "left",
     "x": 36,
     "y": 958,
-    "label": "VEL SUELO · GPS"
+    "label": "VELOCIDAD"
   },
   "takeoff": {
     "hold_s": 2,

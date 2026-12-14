@@ -229,7 +229,7 @@ def main():
         bd.line([tx+26, yy, tx+38, yy], fill=WHITE, width=2)
         st(bd, (tx+44, yy), f'{val:+d}' if val else '0', font(19), WHITE, 'lm')
     CP = T['compass']; cx, cy, r = CP['center_x'], CP['center_y'], CP['radius']
-    st(bd, (cx, cy-r-28), 'RUMBO · GPS', font(20), WHITE, 'mm')
+    st(bd, (cx, cy-r-28), 'RUMBO', font(20), WHITE, 'mm')
     for off, col in [(2,(0,0,0,140)), (0,(255,255,255,220))]:
         bd.ellipse([cx-r+off, cy-r+off, cx+r+off, cy+r+off], outline=col, width=3)
     for k, lab in enumerate(['N','E','S','O']):
