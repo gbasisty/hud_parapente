@@ -232,10 +232,19 @@ def main():
     st(bd, (cx, cy-r-28), 'RUMBO', font(20), WHITE, 'mm')
     for off, col in [(2,(0,0,0,140)), (0,(255,255,255,220))]:
         bd.ellipse([cx-r+off, cy-r+off, cx+r+off, cy+r+off], outline=col, width=3)
-    for k, lab in enumerate(['N','E','S','O']):
-        ang = math.radians(k*90)
-        st(bd, (cx+math.sin(ang)*38, cy-math.cos(ang)*38), lab, font(19),
-           AMBER if lab == 'N' else WHITE, 'mm')
+    # avioncito fijo hacia arriba (línea de fe); la rosa gira debajo
+    _plane = [
+        [(cx-3.5, cy+14), (cx+3.5, cy+14), (cx+3.5, cy-10), (cx, cy-15), (cx-3.5, cy-10)],
+        [(cx-3, cy-1), (cx-23, cy+7), (cx-23, cy+10), (cx-3, cy+4)],
+        [(cx+3, cy-1), (cx+23, cy+7), (cx+23, cy+10), (cx+3, cy+4)],
+        [(cx-2, cy+9), (cx-10, cy+13), (cx-10, cy+15), (cx-2, cy+12)],
+        [(cx+2, cy+9), (cx+10, cy+13), (cx+10, cy+15), (cx+2, cy+12)],
+    ]
+    for _dx, _dy, _fill in ((1, 1, (0, 0, 0, 160)), (0, 0, WHITE)):
+        for _poly in _plane:
+            bd.polygon([(_x + _dx, _y + _dy) for _x, _y in _poly], fill=_fill)
+    bd.ellipse([cx-5, cy-5, cx+5, cy+5], fill=WHITE)
+    last_course = [0.0]
     st(bd, (P['x0'], P['y0']-46), P['title'], font(20), DIM, 'la')
     st(bd, (P['x0'], P['y0']-24), f"{P['label_start']} {alt_s[0]:.0f} m", font(19, False), WHITE, 'la')
     st(bd, (P['x1'], P['y0']-24), f"{P['label_end']} {alt_s[-1]:.0f} m", font(19, False), WHITE, 'ra')
@@ -257,15 +266,20 @@ def main():
             fe = flight_elapsed[i]
             st(d, (T['clock']['x'], T['clock']['y']+56),
                f"T.VUELO {int(fe//60)}:{int(fe%60):02d}", font(28, False))
+        # rosa tipo compás marino: aguja fija arriba, gira la rosa;
+        # el texto numérico de abajo no cambia
         if speed[i] > 5:
-            ang = math.radians(course[i])
-            d.line([cx+1, cy+1, cx+math.sin(ang)*30+1, cy-math.cos(ang)*30+1],
-                   fill=(0,0,0,160), width=6)
-            d.line([cx, cy, cx+math.sin(ang)*30, cy-math.cos(ang)*30], fill=AMBER, width=5)
+            last_course[0] = float(course[i])
             label = f"{course[i]:.0f}° {dirs[int((course[i]+22.5)//45)%8]}"
         else:
             label = '—°'
-        d.ellipse([cx-5, cy-5, cx+5, cy+5], fill=WHITE)
+        lc = last_course[0]
+        for k, lab in enumerate(['N','E','S','O']):
+            ang = math.radians(k*90 - lc)
+            d.text((cx+math.sin(ang)*38+1, cy-math.cos(ang)*38+1), lab,
+                   font=font(19), fill=(0,0,0,170), anchor='mm')
+            d.text((cx+math.sin(ang)*38, cy-math.cos(ang)*38), lab,
+                   font=font(19), fill=AMBER if lab == 'N' else WHITE, anchor='mm')
         st(d, (cx, cy+r+24), label, font(30), WHITE, 'mm')
         v = vario[i]; vc = max(-V['scale_m_s'], min(V['scale_m_s'], v))
         yv = mid - int(vc/V['scale_m_s']*(ty1-ty0)/2)
