@@ -1,0 +1,86 @@
+{
+  "altitude": {
+    "align": "right",
+    "x": 1884,
+    "y": 958,
+    "label": "ALTITUD"
+  },
+  "canvas": {
+    "fps": 10,
+    "height": 1080,
+    "width": 1920
+  },
+  "clock": {
+    "show_elapsed": true,
+    "x": 36,
+    "y": 36
+  },
+  "colors": {
+    "amber": [
+      255,
+      196,
+      64,
+      255
+    ],
+    "dim": [
+      205,
+      220,
+      230,
+      255
+    ],
+    "green": [
+      64,
+      224,
+      130,
+      255
+    ],
+    "red": [
+      255,
+      96,
+      84,
+      255
+    ],
+    "white": [
+      255,
+      255,
+      255,
+      255
+    ]
+  },
+  "compass": {
+    "center_x": 1796,
+    "center_y": 112,
+    "panel": false,
+    "radius": 54
+  },
+  "name": "German paragliding HUD v2",
+  "output": {
+    "codec": "qtrle",
+    "container": "mov",
+    "pix_fmt": "argb"
+  },
+  "profile": {
+    "area_alpha": 55,
+    "label_end": "aterrizaje",
+    "label_start": "despegue",
+    "title": "PERFIL DE ALTITUD",
+    "x0": 360,
+    "x1": 1560,
+    "y0": 990,
+    "y1": 1044
+  },
+  "speed": {
+    "align": "left",
+    "x": 36,
+    "y": 958,
+    "label": "VELOCIDAD"
+  },
+  "timezone": "Europe/Madrid",
+  "vario": {
+    "bottom": 760,
+    "scale_m_s": 3,
+    "smoothing_s": 10,
+    "top": 280,
+    "x": 64
+  }
+}
