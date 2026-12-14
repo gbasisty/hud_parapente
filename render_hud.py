@@ -263,16 +263,18 @@ def main():
     total = len(ts)
     t_start = time.time()
     spin = '\\|/-'
+    tick = 0
     step = max(1, total // 200)  # ~200 actualizaciones
     for n, i in enumerate(range(total)):
         proc.stdin.write(draw(i).tobytes())
         if (n + 1) % step == 0 or n + 1 == total:
+            tick += 1
             el = time.time() - t_start
             pct = (n + 1) / total * 100
             rate = (n + 1) / el if el > 0 else 0
             eta = (total - (n + 1)) / rate if rate > 0 else 0
             sys.stderr.write(
-                f"\r[{spin[(n // 5) % 4]}] {pct:5.1f}% {n + 1}/{total} "
+                f"\r[{spin[tick % 4]}] {pct:5.1f}% "
                 f"ETA {int(eta // 60)}:{int(eta % 60):02d}")
             sys.stderr.flush()
     sys.stderr.write("\n")
