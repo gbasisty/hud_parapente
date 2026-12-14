@@ -83,7 +83,8 @@
   },
   "takeoff": {
     "hold_s": 3,
-    "speed_kmh": 10
+    "speed_kmh": 10,
+    "dist_m": 30
   },
   "timezone": "Europe/Madrid",
   "vario": {

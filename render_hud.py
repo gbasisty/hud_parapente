@@ -10,7 +10,7 @@ transparent overlay (QuickTime Animation / qtrle, RGBA) for CapCut,
 Final Cut, Premiere or DaVinci. Layout comes from the JSON template.
 Requires: Python 3.10+, Pillow, numpy, ffmpeg on PATH.
 """
-import argparse, datetime, json, math, os, subprocess, sys
+import argparse, datetime, json, math, os, subprocess, sys, time
 import xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo
 import numpy as np
@@ -40,7 +40,51 @@ def load_gpx(path):
             d[c.tag.rsplit('}', 1)[-1]] = c.text
         t = datetime.datetime.fromisoformat(d['time'].replace('Z', '+00:00'))
         pts.append((t, d['lat'], d['lon'], float(d['ele'])))
-    pts.sort(); t0 = pts[0][0]
+    pts.sort()
+    # 1) fuera puntos sin lock GPS (0,0 que mete la GoPro antes de fijar)
+    pts = [p for p in pts if not (p[1] == 0 and p[2] == 0)]
+    if not pts:
+        raise SystemExit("GPX sin puntos válidos (todo lat=0,lon=0: sin lock GPS)")
+    # 2) corta saltos temporales irreales (reloj GoPro en 2021 antes del lock):
+    #    parte por gaps >5 min y quédate con el segmento más largo
+    segs = [[pts[0]]]
+    for p in pts[1:]:
+        if (p[0] - segs[-1][-1][0]).total_seconds() > 300:
+            segs.append([])
+        segs[-1].append(p)
+    pts = max(segs, key=len)
+    # 3) fuera outliers de posición (clusters a km por fix malo):
+    #    2 pasadas, cae lo que esté a >20 km de la mediana del track
+    for _ in range(2):
+        if len(pts) < 3:
+            break
+        mlat = float(np.median([p[1] for p in pts]))
+        mlon = float(np.median([p[2] for p in pts]))
+        c = math.cos(math.radians(mlat))
+        pts = [p for p in pts if 6371000 * math.sqrt(
+            math.radians(p[1] - mlat) ** 2
+            + (math.radians(p[2] - mlon) * c) ** 2) < 20000]
+    # 4) quita glitches: puntos que implican >150 km/h, 3 pasadas
+    # 4) quita glitches: puntos que implican >150 km/h, 3 pasadas
+    for _ in range(3):
+        if len(pts) < 3:
+            break
+        keep = [True] * len(pts)
+        for j in range(1, len(pts)):
+            dt = (pts[j][0] - pts[j - 1][0]).total_seconds()
+            if dt <= 0:
+                keep[j] = False
+                continue
+            dlat = math.radians(pts[j][1] - pts[j - 1][1])
+            dlon = math.radians(pts[j][2] - pts[j - 1][2])
+            mlat = math.radians((pts[j][1] + pts[j - 1][1]) / 2)
+            dist = 6371000 * math.sqrt(dlat * dlat + (dlon * math.cos(mlat)) ** 2)
+            if dist / dt > 41.7:  # 150 km/h: imposible en parapente
+                keep[j] = False
+        pts = [p for p, k in zip(pts, keep) if k]
+    if len(pts) < 10:
+        raise SystemExit("GPX sin puntos suficientes tras filtrar glitches GPS")
+    t0 = pts[0][0]
     t = np.array([(p[0]-t0).total_seconds() for p in pts])
     keep = np.concatenate([[True], np.diff(t) > 0])
     return (t0, t[keep], np.array([p[1] for p in pts])[keep],
@@ -59,6 +103,8 @@ def main():
         os.path.dirname(os.path.abspath(__file__)), 'hud_template.json'))
     ap.add_argument('--preview-at', type=float, default=None)
     ap.add_argument('--preview-out', default=None)
+    ap.add_argument('--preview-only', action='store_true',
+                    help='solo genera el preview PNG, sin renderizar el .mov')
     a = ap.parse_args()
     T = json.load(open(a.template))
     W, H, FPS = T['canvas']['width'], T['canvas']['height'], T['canvas']['fps']
@@ -68,6 +114,8 @@ def main():
     def font(s, bold=True): return ImageFont.truetype(FB if bold else FR, s)
 
     t0, t, lat, lon, alt = load_gpx(a.gpx); dur = t[-1]
+    sys.stderr.write(f"GPX: {len(t)} puntos, {dur:.0f}s de vuelo.\n")
+    sys.stderr.flush()
     ts = np.arange(0, dur + 1/FPS, 1/FPS)
     lat_i, lon_i = np.interp(ts, t, lat), np.interp(ts, t, lon)
     alt_i = np.interp(ts, t, alt)
@@ -90,19 +138,28 @@ def main():
     dy[:lag2], dy[-lag2:] = dy[lag2], dy[-lag2-1]
     speed = smooth(np.hypot(dx, dy) / (2*lag2/FPS) * 3.6, int(2*FPS) | 1)
     course = (np.degrees(np.arctan2(dx, dy)) + 360) % 360
-    # disparo cronómetro: primera vez que VEL SUELO supera umbral sostenido
+    # disparo cronómetro: VEL SUELO > umbral sostenida + lejos del despegue
+    # (así no dispara caminando/kiteando con la vela en tierra)
     TK = T.get('takeoff', {})
     thr = float(TK.get('speed_kmh', 10))
     hold = int(float(TK.get('hold_s', 3)) * FPS)
-    above = speed > thr
+    dist_m = float(TK.get('dist_m', 30))
+    launch_alt = float(np.median(alt_s[:max(1, int(10 * FPS))]))
+    dist_launch = np.hypot(x, y)
+    above = np.asarray((speed > thr) & (dist_launch > dist_m)).ravel()
     takeoff_i = len(ts) - 1
-    run = 0
-    for k, ok in enumerate(above):
-        run = run + 1 if ok else 0
-        if run >= hold:
-            takeoff_i = k - hold + 1
-            break
+    idx = np.flatnonzero(above)
+    if idx.size:
+        breaks = np.flatnonzero(np.diff(idx) > 1)
+        starts = np.concatenate(([idx[0]], idx[breaks + 1]))
+        ends = np.concatenate((idx[breaks], [idx[-1]]))
+        ok = starts[(ends - starts + 1) >= hold]
+        if ok.size:
+            takeoff_i = int(ok[0])
     flight_elapsed = np.maximum(0, ts - ts[takeoff_i])
+    sys.stderr.write(f"Despegue detectado en {ts[takeoff_i]:.0f}s "
+                     f"(>{thr:.0f} km/h x {TK.get('hold_s', 3)}s y a +{dist_m:.0f}m del despegue).\n")
+    sys.stderr.flush()
     tz = ZoneInfo(T.get('timezone', 'Europe/Madrid'))
     dirs = ['N','NE','E','SE','S','SO','O','NO']
 
@@ -194,14 +251,31 @@ def main():
         i = int((a.preview_at or dur/2) * FPS)
         bg = Image.new('RGBA', (W, H), (70,110,150,255)); bg.alpha_composite(draw(i))
         bg.convert('RGB').save(a.preview_out); print('preview', a.preview_out)
+        if a.preview_only:
+            print('preview-only: salto el render del .mov')
+            return 0
 
     cmd = ['ffmpeg','-y','-f','rawvideo','-pix_fmt','rgba','-s',f'{W}x{H}',
            '-r',str(FPS),'-i','-','-an','-c:v',T['output']['codec'],
            '-pix_fmt',T['output']['pix_fmt'], a.out]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    for i in range(len(ts)):
+    total = len(ts)
+    t_start = time.time()
+    spin = '\\|/-'
+    step = max(1, total // 200)  # ~200 actualizaciones
+    for n, i in enumerate(range(total)):
         proc.stdin.write(draw(i).tobytes())
+        if (n + 1) % step == 0 or n + 1 == total:
+            el = time.time() - t_start
+            pct = (n + 1) / total * 100
+            rate = (n + 1) / el if el > 0 else 0
+            eta = (total - (n + 1)) / rate if rate > 0 else 0
+            sys.stderr.write(
+                f"\r[{spin[(n // 5) % 4]}] {pct:5.1f}% {n + 1}/{total} "
+                f"ETA {int(eta // 60)}:{int(eta % 60):02d}")
+            sys.stderr.flush()
+    sys.stderr.write("\n")
     proc.stdin.close(); proc.wait()
     print('done', a.out, 'rc', proc.returncode, 'duration', round(dur,1),
           'start', t0.astimezone(tz).isoformat(), 'landing_alt', round(landing_alt,1))

@@ -25,10 +25,16 @@ Uso instalado:
 
 ```bash
 hud-parapente vuelo.gpx                    # -> ~/Desktop/<nombre>_overlay.mov
+hud-parapente GX010355.MP4                 # extrae el GPX solo y genera overlay
 hud-parapente vuelo.gpx salida.mov
-hud-parapente vuelo.gpx --preview-at 210 --preview-out preview.png
+hud-parapente vuelo.MP4 --preview-at 210 --preview-out preview.png --preview-only
+# ^ solo PNG en segundos, sin render largo: ideal para probar y videos grandes
 hud-parapente --help
 ```
+
+Videos grandes: el render va ~0.8x tiempo real (un vuelo de 30 min tarda
+~25 min). Lánzalo en fondo y sigue con lo tuyo; verás `% + ETA + spinner`.
+Para iterar diseño usa `--preview-only` (segundos).
 
 ## Ajustar el diseño
 
