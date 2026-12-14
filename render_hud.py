@@ -72,6 +72,10 @@ def main():
     lat_i, lon_i = np.interp(ts, t, lat), np.interp(ts, t, lon)
     alt_i = np.interp(ts, t, alt)
     alt_s = smooth(alt_i, int(3*FPS) | 1)
+    # cota cero = mediana de los últimos 5 s (aterrizaje), robusto a ruido GPS
+    tail_n = max(1, int(5*FPS))
+    landing_alt = float(np.median(alt_s[-tail_n:]))
+    height = alt_s - landing_alt
     alt_v = smooth(alt_i, int(5*FPS) | 1); lag = int(5*FPS)
     vario = np.zeros_like(alt_v)
     vario[lag:-lag] = (alt_v[2*lag:] - alt_v[:-2*lag]) / (2*lag/FPS)
@@ -86,6 +90,19 @@ def main():
     dy[:lag2], dy[-lag2:] = dy[lag2], dy[-lag2-1]
     speed = smooth(np.hypot(dx, dy) / (2*lag2/FPS) * 3.6, int(2*FPS) | 1)
     course = (np.degrees(np.arctan2(dx, dy)) + 360) % 360
+    # disparo cronómetro: primera vez que VEL SUELO supera umbral sostenido
+    TK = T.get('takeoff', {})
+    thr = float(TK.get('speed_kmh', 10))
+    hold = int(float(TK.get('hold_s', 3)) * FPS)
+    above = speed > thr
+    takeoff_i = len(ts) - 1
+    run = 0
+    for k, ok in enumerate(above):
+        run = run + 1 if ok else 0
+        if run >= hold:
+            takeoff_i = k - hold + 1
+            break
+    flight_elapsed = np.maximum(0, ts - ts[takeoff_i])
     tz = ZoneInfo(T.get('timezone', 'Europe/Madrid'))
     dirs = ['N','NE','E','SE','S','SO','O','NO']
 
@@ -103,7 +120,7 @@ def main():
         d.text((xy[0]+1, xy[1]+1), text, font=f, fill=(0,0,0,170), anchor=anchor)
         d.text(xy, text, font=f, fill=fill, anchor=anchor)
     V = T['vario']; tx, ty0, ty1 = V['x'], V['top'], V['bottom']; mid = (ty0+ty1)//2
-    st(bd, (tx+11, ty0-36), 'VARIO', font(20), WHITE, 'mm')
+    st(bd, (tx+11, ty0-36), 'VARIO GPS', font(20), WHITE, 'mm')
     bd.rounded_rectangle([tx+2, ty0+2, tx+24, ty1+2], 11, fill=(0,0,0,90))
     bd.rounded_rectangle([tx, ty0, tx+22, ty1], 11, fill=(255,255,255,70))
     bd.line([tx-6, mid, tx+28, mid], fill=WHITE, width=3)
@@ -112,6 +129,7 @@ def main():
         bd.line([tx+26, yy, tx+38, yy], fill=WHITE, width=2)
         st(bd, (tx+44, yy), f'{val:+d}' if val else '0', font(19), WHITE, 'lm')
     CP = T['compass']; cx, cy, r = CP['center_x'], CP['center_y'], CP['radius']
+    st(bd, (cx, cy-r-28), 'RUMBO · GPS', font(20), WHITE, 'mm')
     for off, col in [(2,(0,0,0,140)), (0,(255,255,255,220))]:
         bd.ellipse([cx-r+off, cy-r+off, cx+r+off, cy+r+off], outline=col, width=3)
     for k, lab in enumerate(['N','E','S','O']):
@@ -127,14 +145,18 @@ def main():
     bd.line(prof_pts, fill=(255,255,255,130), width=3)
     st(bd, (T['speed']['x'], T['speed']['y']), T['speed'].get('label','VELOCIDAD'), font(21), DIM, 'la')
     st(bd, (T['altitude']['x'], T['altitude']['y']), T['altitude'].get('label','ALTITUD'), font(21), DIM, 'ra')
+    HT = T.get('height', None)
+    if HT:
+        st(bd, (HT['x'], HT['y']), HT.get('label','ALTURA AGL'), font(21), DIM, 'ra')
 
     def draw(i):
         img = base.copy(); d = ImageDraw.Draw(img)
         now = (t0 + datetime.timedelta(seconds=float(ts[i]))).astimezone(tz)
-        st(d, (T['clock']['x'], T['clock']['y']), now.strftime('%H:%M:%S'), font(38))
+        st(d, (T['clock']['x'], T['clock']['y']), now.strftime('%H:%M:%S'), font(48))
         if T['clock'].get('show_elapsed'):
-            st(d, (T['clock']['x'], T['clock']['y']+46),
-               f"vuelo {int(ts[i]//60)}:{int(ts[i]%60):02d}", font(22, False))
+            fe = flight_elapsed[i]
+            st(d, (T['clock']['x'], T['clock']['y']+56),
+               f"T.VUELO {int(fe//60)}:{int(fe%60):02d}", font(28, False))
         if speed[i] > 5:
             ang = math.radians(course[i])
             d.line([cx+1, cy+1, cx+math.sin(ang)*30+1, cy-math.cos(ang)*30+1],
@@ -153,6 +175,10 @@ def main():
         st(d, (tx+11, ty1+36), f'{v:+.1f}', font(32), GREEN if v >= 0 else RED, 'mm')
         st(d, (T['speed']['x'], T['speed']['y']+28), f'{speed[i]:.0f} km/h', font(44), WHITE, 'la')
         st(d, (T['altitude']['x'], T['altitude']['y']+28), f'{alt_s[i]:.0f} m', font(44), WHITE, 'ra')
+        if T.get('height', None):
+            HT2 = T['height']
+            h = max(0, height[i]) if height[i] > -3 else height[i]
+            st(d, (HT2['x'], HT2['y']+28), f'{h:.0f} m', font(44), GREEN, 'ra')
         # elapsed profile coloured by climb/sink
         upto = [j for j in prof_idx if j <= i]
         for a_, b_ in zip(upto, upto[1:]):
@@ -178,7 +204,7 @@ def main():
         proc.stdin.write(draw(i).tobytes())
     proc.stdin.close(); proc.wait()
     print('done', a.out, 'rc', proc.returncode, 'duration', round(dur,1),
-          'start', t0.astimezone(tz).isoformat())
+          'start', t0.astimezone(tz).isoformat(), 'landing_alt', round(landing_alt,1))
     return proc.returncode
 
 if __name__ == '__main__':
