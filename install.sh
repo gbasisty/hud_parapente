@@ -66,7 +66,7 @@ Plantilla:
 
 Datos:
   Alt suavizada 3s, vario pendiente centrada 10s ±3 m/s,
-  T.VUELO dispara a 10 km/h x 3s, altura AGL cero en aterrizaje,
+  T.VUELO dispara a 7 km/h x 2s y +30m del despegue, altura AGL cero en aterrizaje,
   velocidad/rumbo GPS, hora Europe/Madrid.
 HELP
   echo ""
@@ -83,6 +83,7 @@ IN="\$1"; shift
 if [ ! -f "\$IN" ]; then echo "No existe: \$IN" >&2; exit 1; fi
 
 GPX="\$IN"
+VIDEOF=""
 EXTRACTED=""
 low=\$(echo "\$IN" | tr '[:upper:]' '[:lower:]')
 case "\$low" in
@@ -113,6 +114,7 @@ case "\$low" in
     fi
     echo "GPS ok." >&2
     GPX="\$EXTRACTED"
+    VIDEOF="--video"
     trap 'rm -f "\$EXTRACTED"' EXIT
     ;;
 esac
@@ -126,7 +128,11 @@ if [ -z "\$OUT" ]; then
   OUT="\$HOME/Desktop/\${BASE}_overlay.mov"
 fi
 
-exec "\$PY" "\$RENDER" "\$GPX" "\$OUT" --template "\$TEMPLATE" "\$@"
+if [ -n "\$VIDEOF" ]; then
+  exec "\$PY" "\$RENDER" "\$GPX" "\$OUT" --template "\$TEMPLATE" --video "\$IN" "\$@"
+else
+  exec "\$PY" "\$RENDER" "\$GPX" "\$OUT" --template "\$TEMPLATE" "\$@"
+fi
 EOS
 sudo chmod +x /usr/local/bin/hud-parapente
 echo "OK: hud-parapente instalado. Prueba: hud-parapente --help"

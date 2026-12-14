@@ -82,8 +82,8 @@
     "label": "VEL SUELO · GPS"
   },
   "takeoff": {
-    "hold_s": 3,
-    "speed_kmh": 10,
+    "hold_s": 2,
+    "speed_kmh": 7,
     "dist_m": 30
   },
   "timezone": "Europe/Madrid",

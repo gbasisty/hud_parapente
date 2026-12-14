@@ -47,4 +47,4 @@ Edita `hud_template.json` y vuelve a ejecutar. No hace falta tocar código para 
 
 ## Datos
 
-Altitud suavizada 3 s; vario = pendiente centrada de 10 s (escala ±3 m/s); velocidad suelo y rumbo derivados del GPS; cronómetro con disparo por velocidad (10 km/h × 3 s); altura AGL con cero en aterrizaje; reloj en Europe/Madrid.
+Altitud suavizada 3 s; vario = pendiente centrada de 10 s (escala ±3 m/s); velocidad suelo y rumbo derivados del GPS; cronómetro con disparo por velocidad (7 km/h × 2 s + 30 m del despegue); altura AGL con cero en aterrizaje; reloj en Europe/Madrid.

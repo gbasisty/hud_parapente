@@ -65,7 +65,6 @@ def load_gpx(path):
             math.radians(p[1] - mlat) ** 2
             + (math.radians(p[2] - mlon) * c) ** 2) < 20000]
     # 4) quita glitches: puntos que implican >150 km/h, 3 pasadas
-    # 4) quita glitches: puntos que implican >150 km/h, 3 pasadas
     for _ in range(3):
         if len(pts) < 3:
             break
@@ -105,6 +104,10 @@ def main():
     ap.add_argument('--preview-out', default=None)
     ap.add_argument('--preview-only', action='store_true',
                     help='solo genera el preview PNG, sin renderizar el .mov')
+    ap.add_argument('--video', default=None,
+                    help='MP4 original: el overlay sale con su misma duración; '
+                         'donde no hay GPS (p.ej. inicio sin lock) rellena hacia '
+                         'atrás con el primer valor GPS disponible')
     a = ap.parse_args()
     T = json.load(open(a.template))
     W, H, FPS = T['canvas']['width'], T['canvas']['height'], T['canvas']['fps']
@@ -115,10 +118,41 @@ def main():
 
     t0, t, lat, lon, alt = load_gpx(a.gpx); dur = t[-1]
     sys.stderr.write(f"GPX: {len(t)} puntos, {dur:.0f}s de vuelo.\n")
+    offset = 0.0
+    video_t0 = t0  # base del reloj: hora del video si hay --video, si no del GPX
+    if a.video:
+        try:
+            pr = subprocess.run(['ffprobe', '-v', 'error',
+                                 '-show_entries', 'format=duration:stream_tags=creation_time',
+                                 '-of', 'default=noprint_wrappers=1', a.video],
+                                capture_output=True, text=True, check=True).stdout
+            vdur = vctime = None
+            for line in pr.splitlines():
+                if '=' not in line:
+                    continue
+                k, v = line.rsplit('=', 1)
+                k, v = k.strip(), v.strip()
+                if k == 'duration' and vdur is None:
+                    vdur = float(v)
+                elif 'creation_time' in k and not vctime:
+                    vctime = v
+            if vdur and vctime:
+                vstart = datetime.datetime.fromisoformat(vctime.replace('Z', '+00:00'))
+                video_t0 = vstart
+                offset = (t0 - vstart).total_seconds()
+                dur = vdur
+                sys.stderr.write(f"Video: {vdur:.1f}s, GPS arranca a +{offset:.0f}s "
+                                   f"(relleno congelado hacia atrás).\n")
+            else:
+                sys.stderr.write("Video sin creation_time: sin relleno.\n")
+        except Exception as e:
+            sys.stderr.write(f"No se pudo leer el video ({e}): sin relleno.\n")
     sys.stderr.flush()
     ts = np.arange(0, dur + 1/FPS, 1/FPS)
-    lat_i, lon_i = np.interp(ts, t, lat), np.interp(ts, t, lon)
-    alt_i = np.interp(ts, t, alt)
+    # interp con clamp en bordes: antes del primer fix repite el primer valor
+    lat_i = np.interp(ts - offset, t, lat)
+    lon_i = np.interp(ts - offset, t, lon)
+    alt_i = np.interp(ts - offset, t, alt)
     alt_s = smooth(alt_i, int(3*FPS) | 1)
     # cota cero = mediana de los últimos 5 s (aterrizaje), robusto a ruido GPS
     tail_n = max(1, int(5*FPS))
@@ -208,7 +242,7 @@ def main():
 
     def draw(i):
         img = base.copy(); d = ImageDraw.Draw(img)
-        now = (t0 + datetime.timedelta(seconds=float(ts[i]))).astimezone(tz)
+        now = (video_t0 + datetime.timedelta(seconds=float(ts[i]))).astimezone(tz)
         st(d, (T['clock']['x'], T['clock']['y']), now.strftime('%H:%M:%S'), font(48))
         if T['clock'].get('show_elapsed'):
             fe = flight_elapsed[i]
