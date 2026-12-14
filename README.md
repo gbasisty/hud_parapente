@@ -29,6 +29,8 @@ hud-parapente GX010355.MP4                 # extrae el GPX solo y genera overlay
 hud-parapente vuelo.gpx salida.mov
 hud-parapente vuelo.MP4 --preview-at 210 --preview-out preview.png --preview-only
 # ^ solo PNG en segundos, sin render largo: ideal para probar y videos grandes
+hud-parapente vuelo.MP4 --takeoff-at 01:40
+# ^ fuerza el inicio del cronómetro en 1:40; si no se pasa, autodetecta
 hud-parapente --help
 ```
 

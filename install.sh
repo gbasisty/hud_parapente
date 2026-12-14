@@ -38,6 +38,8 @@ Uso:
   hud-parapente GX010355.MP4
   hud-parapente vuelo.MP4 --preview-at 210 --preview-out /tmp/prev.png --preview-only
     (solo PNG, sin render largo: ideal para probar y para videos grandes)
+  hud-parapente vuelo.MP4 --takeoff-at 01:40
+    (fuerza el cronómetro en 1:40 del video; si no, autodetecta)
   hud-parapente -h | --help
 
 Qué hace:

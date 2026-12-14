@@ -108,6 +108,9 @@ def main():
                     help='MP4 original: el overlay sale con su misma duración; '
                          'donde no hay GPS (p.ej. inicio sin lock) rellena hacia '
                          'atrás con el primer valor GPS disponible')
+    ap.add_argument('--takeoff-at', default=None,
+                    help='fuerza inicio del cronómetro en MM:SS (o segundos) '
+                         'del video; si no se pasa, se autodetecta')
     a = ap.parse_args()
     T = json.load(open(a.template))
     W, H, FPS = T['canvas']['width'], T['canvas']['height'], T['canvas']['fps']
@@ -182,17 +185,27 @@ def main():
     dist_launch = np.hypot(x, y)
     above = np.asarray((speed > thr) & (dist_launch > dist_m)).ravel()
     takeoff_i = len(ts) - 1
-    idx = np.flatnonzero(above)
-    if idx.size:
-        breaks = np.flatnonzero(np.diff(idx) > 1)
-        starts = np.concatenate(([idx[0]], idx[breaks + 1]))
-        ends = np.concatenate((idx[breaks], [idx[-1]]))
-        ok = starts[(ends - starts + 1) >= hold]
-        if ok.size:
-            takeoff_i = int(ok[0])
+    if a.takeoff_at:
+        s = a.takeoff_at.strip()
+        if ':' in s:
+            mm, ss = s.split(':', 1)
+            tsec = int(mm) * 60 + float(ss)
+        else:
+            tsec = float(s)
+        takeoff_i = int(np.clip(round(tsec * FPS), 0, len(ts) - 1))
+        sys.stderr.write(f"Despegue manual en {ts[takeoff_i]:.0f}s (--takeoff-at).\n")
+    else:
+        idx = np.flatnonzero(above)
+        if idx.size:
+            breaks = np.flatnonzero(np.diff(idx) > 1)
+            starts = np.concatenate(([idx[0]], idx[breaks + 1]))
+            ends = np.concatenate((idx[breaks], [idx[-1]]))
+            ok = starts[(ends - starts + 1) >= hold]
+            if ok.size:
+                takeoff_i = int(ok[0])
+        sys.stderr.write(f"Despegue detectado en {ts[takeoff_i]:.0f}s "
+                         f"(>{thr:.0f} km/h x {TK.get('hold_s', 3)}s y a +{dist_m:.0f}m del despegue).\n")
     flight_elapsed = np.maximum(0, ts - ts[takeoff_i])
-    sys.stderr.write(f"Despegue detectado en {ts[takeoff_i]:.0f}s "
-                     f"(>{thr:.0f} km/h x {TK.get('hold_s', 3)}s y a +{dist_m:.0f}m del despegue).\n")
     sys.stderr.flush()
     tz = ZoneInfo(T.get('timezone', 'Europe/Madrid'))
     dirs = ['N','NE','E','SE','S','SO','O','NO']
